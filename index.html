@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Search Engine Remix</title>
+<style>
+  body { font-family: Arial, 'Liberation Sans', sans-serif; color: #222;
+         margin: 0; padding: 0; background: #fff; }
+  body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+         z-index: -1; pointer-events: none; transition: background .4s;
+         background: radial-gradient(circle at 100% 100%,
+           rgba(66,133,244,.55) 0%, rgba(52,168,83,.45) 26%,
+           rgba(251,188,5,.35) 48%, rgba(234,67,53,.22) 64%,
+           rgba(255,255,255,0) 76%); }
+  body.bing::before {
+         background: radial-gradient(circle at 100% 100%,
+           rgba(0,120,212,.55) 0%, rgba(0,183,195,.40) 28%,
+           rgba(46,204,113,.25) 48%, rgba(255,255,255,0) 68%); }
+  body.yandex::before {
+         background: radial-gradient(circle at 100% 100%,
+           rgba(255,204,0,.60) 0%, rgba(255,51,0,.45) 30%,
+           rgba(255,102,0,.25) 50%, rgba(255,255,255,0) 70%); }
+  .masthead { text-align: center; margin-top: clamp(4vh, 10vh, 14vh); }
+  h1 { font-size: clamp(48px, 8vw, 96px); margin: 0; letter-spacing: -1px; line-height: 1; }
+  .taglines { margin-top: 34px; }
+  .taglines p { color: #5f6368; font-size: clamp(13px, 1.5vw, 16px); font-style: italic;
+                margin: 0; }
+  .taglines p b { font-weight: bold; }
+  .taglines p:first-child { margin-bottom: 2px; }
+  .searchbox { text-align: center; margin-top: 28px; padding: 0 16px; }
+  #q { width: 90%; max-width: 560px; padding: 12px 20px; font-size: 16px;
+       border: 1px solid #dfe1e5; border-radius: 24px; outline: none;
+       box-sizing: border-box; background: rgba(255,255,255,.85); }
+  #q:hover, #q:focus { box-shadow: 0 1px 6px rgba(32,33,36,.28); border-color: #fff; }
+  #extra { width: 90%; max-width: 560px; padding: 8px 16px; font-size: 13px;
+           border: 1px solid #dfe1e5; border-radius: 18px; outline: none;
+           margin-top: 10px; color: #5f6368; box-sizing: border-box;
+           background: rgba(255,255,255,.85); }
+  .btnrow { text-align: center; margin-top: 18px; padding: 0 10px; }
+  .btnrow button { padding: 10px 18px; font-size: 14px; border: 1px solid #f2f2f2;
+           border-radius: 4px; background: #f8f9fa; color: #3c4043; cursor: pointer;
+           margin: 4px; }
+  .btnrow button:hover { border: 1px solid #dadce0; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+  .btnrow button.main { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .dropwrap { position: relative; display: inline-block; }
+  .dropmenu { display: none; position: absolute; top: 100%; left: 50%;
+              transform: translateX(-50%); margin-top: 4px; z-index: 20;
+              background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+              box-shadow: 0 2px 8px rgba(0,0,0,.15); padding: 6px 0;
+              min-width: 110px; text-align: center; }
+  .dropwrap:hover .dropmenu, .dropwrap:focus-within .dropmenu { display: block; }
+  .dropmenu a { display: block; padding: 6px 14px; font-size: 13px; color: #3c4043;
+                text-decoration: none; }
+  .dropmenu a:hover { background: #f1f3f4; color: #1a73e8; }
+  .engineswitch { text-align: center; margin-top: 6px; font-size: 13px; }
+  .engineswitch button { border: none; background: none; font-size: 13px; cursor: pointer;
+           color: #1a0dab; margin: 0 8px; padding: 2px 4px; }
+  .engineswitch button:hover { text-decoration: underline; }
+  .engineswitch button.on { font-weight: bold; color: #202124; cursor: default;
+           text-decoration: none; }
+  .boolrow { text-align: center; margin-top: 14px; padding: 0 10px; }
+  .boolrow button { padding: 4px 10px; font-size: 12px; border: 1px solid #dadce0;
+           border-radius: 14px; background: #fff; color: #3c4043; cursor: pointer;
+           margin: 2px; }
+  .boolrow button:hover { background: #f1f3f4; }
+  p.hint { color: #70757a; font-size: 12px; text-align: center; margin-top: 16px;
+           margin-bottom: 0; padding: 0 16px; }
+  p.hint2 { color: #70757a; font-size: 12px; text-align: center; margin-top: 4px;
+            padding: 0 16px; }
+  .syntax { font-family: monospace; background: #f1f3f4; padding: 1px 5px; border-radius: 3px; }
+  .tabs { max-width: 760px; margin: 44px auto 0; padding: 0 16px; text-align: center; }
+  .tabs button { padding: 10px 22px; font-size: 15px; border: 1px solid #dadce0;
+           border-bottom: none; border-radius: 8px 8px 0 0; background: #f8f9fa;
+           color: #3c4043; cursor: pointer; margin: 0 3px; }
+  .tabs button.active { background: #fff; font-weight: bold; color: #1a73e8;
+           border-color: #dadce0; }
+  .panel { max-width: 760px; margin: 0 auto 40px; padding: 18px 24px 24px;
+           border: 1px solid #dadce0; border-radius: 0 0 8px 8px; text-align: center;
+           display: none; box-sizing: border-box; background: rgba(255,255,255,.85); }
+  .panel.active { display: block; }
+  .panel h3 { font-size: 13px; font-weight: normal; color: #5f6368; text-align: left;
+              margin: 14px 0 6px; border-bottom: 1px solid #e8eaed; padding-bottom: 4px; }
+  .panel h3:first-child { margin-top: 0; }
+  .panel a { display: inline-block; margin: 4px 10px; color: #1a0dab;
+             text-decoration: none; font-size: 14px; }
+  .panel a:hover { text-decoration: underline; }
+  .footer { text-align: center; margin: 10px auto 30px; position: relative;
+            display: inline-block; left: 50%; transform: translateX(-50%); }
+  .footer-link { font-size: 12px; color: #70757a; cursor: pointer;
+                 text-decoration: underline; }
+  .footer-link:hover { color: #1a73e8; }
+  .tooltip { display: none; position: absolute; bottom: 130%; left: 50%;
+             transform: translateX(-50%); width: min(340px, 80vw);
+             background: #f8f9fa; border: 1px solid #dadce0; border-radius: 8px;
+             padding: 12px 14px; font-size: 12px; color: #3c4043; text-align: left;
+             box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
+  .footer:hover .tooltip { display: block; }
+  .tooltip.full { position: static; transform: none; width: auto; max-width: 680px;
+                  margin-top: 10px; display: none; }
+  .tooltip.full.open { display: block; }
+  .tooltip.full p { margin: 6px 0; }
+  @media (min-width: 1600px) {
+    .tabs, .panel { max-width: 900px; }
+    .btnrow, .boolrow { max-width: 900px; margin-left: auto; margin-right: auto; }
+  }
+  @media (max-width: 768px) {
+    .taglines { margin-top: 24px; }
+    .btnrow button { padding: 8px 12px; font-size: 13px; }
+    .tabs button { padding: 8px 12px; font-size: 13px; margin: 2px; }
+    .panel { padding: 14px 12px 18px; }
+  }
+  @media (max-width: 480px) {
+    .btnrow button { display: inline-block; padding: 8px 10px; font-size: 12px; }
+    .tabs button { display: inline-block; padding: 7px 9px; font-size: 12px; margin: 2px; }
+    .panel a { margin: 5px 8px; font-size: 13px; }
+    .tooltip { display: none !important; }
+    .footer:hover .tooltip.full.open { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <h1 id="logo"><span style="color:#4285F4">D</span><span style="color:#34A853">i</span><span style="color:#FBBC05">g</span><span style="color:#EA4335">g</span><span style="color:#4285F4">e</span><span style="color:#34A853">r</span></h1>
+  <div class="taglines">
+    <p><b>A Search Engine Remix</b></p>
+    <p>Made for Humans, No AI.</p>
+    <p><b>Don't Be Slop</b></p>
+  </div>
+</div>
+
+<div class="searchbox">
+  <input type="text" id="q" placeholder="Search the human-made web…"
+         onkeydown="if(event.key==='Enter')go('web_any')"><br>
+  <input type="text" id="extra"
+         placeholder="your own standing filters, e.g.  -pinterest -quora">
+</div>
+
+<div class="btnrow">
+  <button class="main" id="mainbtn" onclick="go('web_any')">Digger Remix Search</button>
+  <button onclick="go('web_pre')">Pre-2022 Web</button>
+  <button onclick="go('schol')">Scholar</button>
+  <span class="dropwrap">
+    <button onclick="go('img_any')">Images ▾</button>
+    <span class="dropmenu">
+      <a href="#" onclick="go('img_any');return false">Large</a>
+      <a href="#" onclick="go('img_med');return false">Medium</a>
+      <a href="#" onclick="go('img_small');return false">Small</a>
+    </span>
+  </span>
+  <button onclick="go('news_24h')">News</button>
+  <button onclick="go('oped')">Opinion</button>
+  <button onclick="go('refsearch')">Reference</button>
+</div>
+
+<div class="engineswitch">
+  Engine:
+  <button id="eng-google" class="on" onclick="setEngine('google')">Digger</button> ·
+  <button id="eng-bing" onclick="setEngine('bing')">Ding-Dong</button> ·
+  <button id="eng-yandex" onclick="setEngine('yandex')">ДубДубДуб</button>
+</div>
+
+<div class="boolrow">
+  <button onclick="ins('&quot;','&quot;')">&quot; &quot;</button>
+  <button onclick="ins(' OR ')">OR</button>
+  <button onclick="ins(' -')">− exclude</button>
+  <button onclick="ins('site:')">site:</button>
+  <button onclick="ins('before:2022 ')">before:2022</button>
+  <button onclick="ins('after:2022 ')">after:2022</button>
+  <button onclick="ins('intitle:')">intitle:</button>
+  <button onclick="ins('filetype:pdf ')">filetype:pdf</button>
+</div>
+
+<p class="hint">Operators: <span class="syntax">"exact phrase"</span>,
+<span class="syntax">OR</span>, <span class="syntax">-exclude</span>,
+<span class="syntax">site:</span>, <span class="syntax">intitle:</span>,
+<span class="syntax">filetype:</span></p>
+<p class="hint2">AI-filter is applied automatically
+(-ai -"ai generated" -midjourney -dall-e -"stable diffusion")</p>
+
+<div class="tabs">
+  <button id="tab-web" class="active" onclick="showTab('web')">Web</button>
+  <button id="tab-images" onclick="showTab('images')">Images</button>
+  <button id="tab-news" onclick="showTab('news')">News</button>
+  <button id="tab-opinion" onclick="showTab('opinion')">Opinion</button>
+  <button id="tab-ref" onclick="showTab('ref')">Reference and archives</button>
+</div>
+
+<div class="panel active" id="panel-web">
+  <h3>General web</h3>
+  <a href="#" onclick="go('web_pre');return false">Pre-2022</a>
+  <a href="#" onclick="go('web_post');return false">2022+, AI-filtered</a>
+  <a href="#" onclick="go('web_any');return false">Any date, AI-filtered</a>
+  <a href="#" onclick="go('ddg');return false">DuckDuckGo</a>
+  <a href="#" onclick="go('bing');return false">Bing</a>
+  <a href="#" onclick="go('startpage');return false">Startpage</a>
+  <h3>Academic and research</h3>
+  <a href="#" onclick="go('schol');return false">Google Scholar</a>
+  <a href="#" onclick="go('base');return false">BASE</a>
+  <a href="#" onclick="go('core');return false">CORE</a>
+  <a href="#" onclick="go('semanticscholar');return false">Semantic Scholar</a>
+  <a href="#" onclick="go('pubmed');return false">PubMed</a>
+  <a href="#" onclick="go('eric');return false">ERIC (education)</a>
+  <a href="#" onclick="go('arxiv');return false">arXiv (preprints)</a>
+</div>
+
+<div class="panel" id="panel-images">
+  <h3>Era</h3>
+  <a href="#" onclick="go('img_pre');return false">Pre-2022, large</a>
+  <a href="#" onclick="go('img_post');return false">2022+, large, AI-filtered</a>
+  <a href="#" onclick="go('img_any');return false">Any date, large, AI-filtered</a>
+  <a href="#" onclick="go('img_1980');return false">Pre-1980</a>
+  <a href="#" onclick="go('img_70s');return false">1970s</a>
+  <a href="#" onclick="go('img_80s');return false">1980s</a>
+  <a href="#" onclick="go('img_90s');return false">1990s</a>
+  <h3>Collections</h3>
+  <a href="#" onclick="go('commons');return false">Wikimedia Commons</a>
+  <a href="#" onclick="go('loc');return false">Library of Congress (US)</a>
+  <a href="#" onclick="go('nypl');return false">NYPL (US)</a>
+  <a href="#" onclick="go('natlib_nz');return false">National Library NZ</a>
+  <a href="#" onclick="go('nla_images');return false">National Library Aus.</a>
+  <a href="#" onclick="go('bl_images');return false">British Library</a>
+  <a href="#" onclick="go('flickr');return false">Flickr Commons</a>
+</div>
+
+<div class="panel" id="panel-news">
+  <h3>Recency</h3>
+  <a href="#" onclick="go('news_24h');return false">Past 24 hours</a>
+  <a href="#" onclick="go('news_week');return false">Past week</a>
+  <a href="#" onclick="go('news_pre');return false">Pre-2022 news</a>
+  <h3>New Zealand and Australia</h3>
+  <a href="#" onclick="go('paperspast');return false">Papers Past (NZ)</a>
+  <a href="#" onclick="go('nzherald');return false">NZ Herald</a>
+  <a href="#" onclick="go('stuff_nz');return false">Stuff.co.nz</a>
+  <a href="#" onclick="go('rnz');return false">RNZ</a>
+  <a href="#" onclick="go('trove');return false">Trove (Aus)</a>
+  <a href="#" onclick="go('nla_news');return false">NLA eNewspapers (Aus)</a>
+  <h3>Britain and Ireland</h3>
+  <a href="#" onclick="go('gale_bbc');return false">BBC Archive</a>
+  <a href="#" onclick="go('bl_news');return false">British Library newspapers</a>
+  <a href="#" onclick="go('irishtimes');return false">Irish Times archive</a>
+  <h3>Asia and the Pacific</h3>
+  <a href="#" onclick="go('nlb_sg');return false">NewspaperSG (Singapore)</a>
+  <a href="#" onclick="go('ndl_jp');return false">NDL Digital (Japan)</a>
+  <a href="#" onclick="go('korea_news');return false">Korean newspapers</a>
+  <a href="#" onclick="go('papuaniugini');return false">Pacific archives</a>
+  <h3>Europe and Americas</h3>
+  <a href="#" onclick="go('europeana_news');return false">Europeana Newspapers</a>
+  <a href="#" onclick="go('chronam');return false">Chronicling America (US)</a>
+  <a href="#" onclick="go('bna');return false">Google Newspaper archive</a>
+</div>
+
+<div class="panel" id="panel-opinion">
+  <h3>Discussion and opinion</h3>
+  <a href="#" onclick="go('reddit');return false">Reddit discussions</a>
+  <a href="#" onclick="go('oped');return false">Op-eds and editorials</a>
+  <a href="#" onclick="go('letters');return false">Letters to the editor</a>
+  <a href="#" onclick="go('substack');return false">Substack</a>
+  <a href="#" onclick="go('medium');return false">Medium</a>
+  <a href="#" onclick="go('tumblr');return false">Tumblr</a>
+  <a href="#" onclick="go('wordpress');return false">WordPress blogs</a>
+  <a href="#" onclick="go('blogspot');return false">Blogger/Blogspot</a>
+</div>
+
+<div class="panel" id="panel-ref">
+  <h3>Books and texts</h3>
+  <a href="#" onclick="go('books');return false">Google Books</a>
+  <a href="#" onclick="go('archive');return false">Internet Archive</a>
+  <a href="#" onclick="go('gutenberg');return false">Project Gutenberg</a>
+  <a href="#" onclick="go('hathi');return false">HathiTrust</a>
+  <a href="#" onclick="go('wikisource');return false">Wikisource</a>
+  <h3>Encyclopaedias and reference</h3>
+  <a href="#" onclick="go('wiki');return false">Wikipedia</a>
+  <a href="#" onclick="go('refsearch');return false">All reference sites (Google)</a>
+  <a href="#" onclick="go('teara');return false">Te Ara (NZ encyclopedia)</a>
+  <a href="#" onclick="go('dictionary_nz');return false">Dictionary of NZ Biography</a>
+  <a href="#" onclick="go('adb');return false">Australian Dictionary of Biography</a>
+  <a href="#" onclick="go('odnb');return false">Oxford DNB (Britain)</a>
+  <a href="#" onclick="go('stanford_plato');return false">Stanford Encyclopedia of Philosophy</a>
+  <h3>Archives, museums and portals by region</h3>
+  <a href="#" onclick="go('archiveweb');return false">Wayback Machine</a>
+  <a href="#" onclick="go('archivenz');return false">Archives New Zealand</a>
+  <a href="#" onclick="go('nla_au');return false">National Library of Australia</a>
+  <a href="#" onclick="go('bl_uk');return false">British Library</a>
+  <a href="#" onclick="go('nal_jp');return false">National Diet Library (Japan)</a>
+  <a href="#" onclick="go('nlb_sg_ref');return false">National Library Board (Singapore)</a>
+  <a href="#" onclick="go('dpla');return false">DPLA (US)</a>
+  <a href="#" onclick="go('europeana');return false">Europeana (EU)</a>
+</div>
+
+<div class="footer">
+  <span class="footer-link" onclick="toggleDisclaimer()">About these results</span>
+  <div class="tooltip">Results are filtered, not neutral. Hover or click for details.</div>
+  <div class="tooltip full" id="disclaimer">
+    <p><strong>About these results</strong></p>
+    <p><strong>AI filter:</strong> keyword-based, so it can exclude genuine pages that
+    mention AI tools (including critiques of them). Pre-2022 lanes have no false
+    positives, since that content predates generative AI.</p>
+    <p><strong>Reference whitelist:</strong> the domain list is an editorial choice.
+    It skews Anglophone and toward large institutions; non-English scholarship,
+    Indigenous knowledge sources and independent researchers are under-represented.</p>
+    <p><strong>Search engines:</strong> Digger (and the alternatives) rank by popularity
+    and SEO, not accuracy or authority. This portal filters what is included, not how
+    results are ordered.</p>
+    <p><strong>Pre-2022 lanes:</strong> survivorship bias applies. Pages survive only if
+    someone kept them hosted; the Wayback Machine is the fallback for vanished material.</p>
+    <p><strong>Date filters:</strong> reflect when a page was indexed, not when content
+    was created. Old photographs scanned and uploaded recently will not appear in
+    historical image lanes; use the library collections for genuinely old material.</p>
+    <p>Cross-check anything important across more than one lane, and prefer the
+    named archives for depth.</p>
+  </div>
+</div>
+<script>
+let engine = 'google';
+const logos = {
+  google: { label: 'Digger', btn: '#1a73e8', hov: '#1765cc',
+    letters: [['D','#4285F4'],['i','#34A853'],['g','#FBBC05'],['g','#EA4335'],['e','#4285F4'],['r','#34A853']] },
+  bing: { label: 'Ding-Dong', btn: '#0e7a4f', hov: '#0c6b45',
+    letters: [['D','#0078D4'],['i','#00B7C3'],['n','#2ECC71'],['g','#0067B8'],['-','#00B7C3'],['D','#0078D4'],['o','#2ECC71'],['n','#00B7C3'],['g','#0067B8']] },
+  yandex: { label: 'ДубДубДуб', btn: '#c62828', hov: '#b71c1c',
+    letters: [['Д','#FFCC00'],['у','#FF3300'],['б','#FF6600'],['Д','#FFCC00'],['у','#FF3300'],['б','#FF6600'],['Д','#FFCC00'],['у','#FF3300'],['б','#FF6600']] }
+};
+function setEngine(name) {
+  engine = name;
+  document.body.className = name === 'google' ? '' : name;
+  ['google','bing','yandex'].forEach(n =>
+    document.getElementById('eng-' + n).classList.toggle('on', n === name));
+  document.getElementById('logo').innerHTML = logos[name].letters.map(l =>
+    '<span style="color:' + l[1] + '">' + l[0] + '</span>').join('');
+  const main = document.getElementById('mainbtn');
+  main.textContent = logos[name].label + ' Remix Search';
+  main.style.background = logos[name].btn;
+  main.style.borderColor = logos[name].btn;
+  main.onmouseenter = () => main.style.background = logos[name].hov;
+  main.onmouseleave = () => main.style.background = logos[name].btn;
+}
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+function toggleDisclaimer() {
+  document.getElementById('disclaimer').classList.toggle('open');
+}
+function ins(before, after) {
+  const box = document.getElementById('q');
+  const a = after || '';
+  const s = box.selectionStart, e = box.selectionEnd;
+  box.value = box.value.slice(0, s) + before + box.value.slice(e) + a;
+  box.focus();
+  box.selectionStart = box.selectionEnd = s + before.length + a.length;
+}
+function go(which) {
+  const raw = document.getElementById('q').value;
+  const q = encodeURIComponent((raw + ' ' + document.getElementById('extra').value.trim()).trim());
+  const qp = q.replace(/%20/g, '+');
+  const noai = encodeURIComponent(' -ai -"ai generated" -"ai-generated" -midjourney -dall-e -"stable diffusion"');
+  const pre  = 'cdr:1,cd_min:01/01/1990,cd_max:31/12/2021';
+  const post = 'cdr:1,cd_min:01/01/2022,cd_max:31/12/2026';
+  const refSites = encodeURIComponent(
+    ' (site:wikipedia.org OR site:teara.govt.nz OR site:adb.anu.edu.au' +
+    ' OR site:oxforddnb.com OR site:plato.stanford.edu OR site:britannica.com' +
+    ' OR site:wikisource.org OR site:hathitrust.org OR site:archive.org' +
+    ' OR site:dp.la OR site:europeana.eu OR site:natlib.govt.nz' +
+    ' OR site:archives.archives.govt.nz OR site:nla.gov.au OR site:bl.uk' +
+    ' OR site:ndl.go.jp OR site:eresources.nlb.gov.sg OR site:loc.gov' +
+    ' OR site:stanford.edu OR site:edu)');
+  let urls;
+  if (engine === 'bing') {
+    urls = {
+      web_pre:  'https://www.bing.com/search?q=' + q + noai,
+      web_post: 'https://www.bing.com/search?q=' + q + noai,
+      web_any:  'https://www.bing.com/search?q=' + q + noai,
+      img_any:  'https://www.bing.com/images/search?q=' + q + noai,
+      img_med:  'https://www.bing.com/images/search?q=' + q + noai,
+      img_small:'https://www.bing.com/images/search?q=' + q + noai,
+      news_24h: 'https://www.bing.com/news/search?q=' + q + noai,
+      news_week:'https://www.bing.com/news/search?q=' + q + noai,
+      news_pre: 'https://www.bing.com/news/search?q=' + q + noai,
+      oped:     'https://www.bing.com/search?q=' + q + encodeURIComponent(' (opinion OR op-ed OR editorial OR commentary)') + noai,
+      refsearch:'https://www.bing.com/search?q=' + q + noai,
+      schol:    'https://www.bing.com/search?q=' + q + encodeURIComponent(' site:edu site:ac.uk') + noai,
+      reddit:   'https://www.bing.com/search?q=' + q + encodeURIComponent(' site:reddit.com') + noai,
+      blogspot: 'https://www.bing.com/search?q=' + q + encodeURIComponent(' site:blogspot.com') + noai,
+      letters:  'https://www.bing.com/search?q=' + q + encodeURIComponent(' "letters to the editor"') + noai
+    };
+  } else if (engine === 'yandex') {
+    urls = {
+      web_pre:  'https://yandex.com/search/?text=' + q + noai,
+      web_post: 'https://yandex.com/search/?text=' + q + noai,
+      web_any:  'https://yandex.com/search/?text=' + q + noai,
+      img_any:  'https://yandex.com/images/search?text=' + q,
+      img_med:  'https://yandex.com/images/search?text=' + q,
+      img_small:'https://yandex.com/images/search?text=' + q,
+      news_24h: 'https://yandex.com/news/search?text=' + q,
+      news_week:'https://yandex.com/news/search?text=' + q,
+      news_pre: 'https://yandex.com/news/search?text=' + q,
+      oped:     'https://yandex.com/search/?text=' + q + encodeURIComponent(' (opinion OR op-ed OR editorial OR commentary)') + noai,
+      refsearch:'https://yandex.com/search/?text=' + q + noai,
+      schol:    'https://yandex.com/search/?text=' + q + encodeURIComponent(' site:edu site:ac.uk') + noai,
+      reddit:   'https://yandex.com/search/?text=' + q + encodeURIComponent(' site:reddit.com') + noai,
+      blogspot: 'https://yandex.com/search/?text=' + q + encodeURIComponent(' site:blogspot.com') + noai,
+      letters:  'https://yandex.com/search/?text=' + q + encodeURIComponent(' "letters to the editor"') + noai
+    };
+  } else {
+    urls = {
+      web_pre:  'https://www.google.com/search?q=' + q + '&tbs=' + pre,
+      web_post: 'https://www.google.com/search?q=' + q + noai + '&tbs=' + post,
+      web_any:  'https://www.google.com/search?q=' + q + noai,
+      ddg:      'https://duckduckgo.com/?q=' + q + noai,
+      bing:     'https://www.bing.com/search?q=' + q + noai,
+      startpage:'https://www.startpage.com/sp/search?query=' + q + noai,
+      schol:    'https://scholar.google.com/scholar?q=' + q,
+      base:     'https://www.base-search.net/Search/Results?lookfor=' + q,
+      core:     'https://core.ac.uk/search?q=' + q,
+      semanticscholar: 'https://www.semanticscholar.org/search?q=' + q,
+      pubmed:   'https://pubmed.ncbi.nlm.nih.gov/?term=' + q,
+      eric:     'https://eric.ed.gov/?q=' + q,
+      arxiv:    'https://arxiv.org/search/?query=' + qp + '&searchtype=all',
+      img_pre:  'https://www.google.com/search?q=' + q + '&tbm=isch&tbs=' + pre + ',isz:l',
+      img_post: 'https://www.google.com/search?q=' + q + noai + '&tbm=isch&tbs=' + post + ',isz:l',
+      img_any:  'https://www.google.com/search?q=' + q + noai + '&tbm=isch&tbs=isz:l',
+      img_med:  'https://www.google.com/search?q=' + q + noai + '&tbm=isch&tbs=isz:m',
+      img_small:'https://www.google.com/search?q=' + q + noai + '&tbm=isch&tbs=isz:i',
+      img_1980: 'https://www.google.com/search?q=' + q + '&tbm=isch&tbs=cdr:1,cd_min:01/01/1900,cd_max:31/12/1979,isz:l',
+      img_70s:  'https://www.google.com/search?q=' + q + '&tbm=isch&tbs=cdr:1,cd_min:01/01/1970,cd_max:31/12/1979,isz:l',
+      img_80s:  'https://www.google.com/search?q=' + q + '&tbm=isch&tbs=cdr:1,cd_min:01/01/1980,cd_max:31/12/1989,isz:l',
+      img_90s:  'https://www.google.com/search?q=' + q + '&tbm=isch&tbs=cdr:1,cd_min:01/01/1990,cd_max:31/12/1999,isz:l',
+      commons:  'https://commons.wikimedia.org/w/index.php?search=' + q + '&title=Special:MediaSearch',
+      loc:      'https://www.loc.gov/search/?q=' + q + '&fa=online-format:image',
+      nypl:     'https://digitalcollections.nypl.org/search?q=' + q,
+      natlib_nz:'https://natlib.govt.nz/search?q=' + q,
+      nla_images:'https://trove.nla.gov.au/search?keyword=' + q + '&category=picture',
+      bl_images:'https://www.bl.uk/search?q=' + q,
+      flickr:   'https://www.flickr.com/commons?text=' + q,
+      news_24h: 'https://www.google.com/search?q=' + q + '&tbm=nws&tbs=qdr:d',
+      news_week:'https://www.google.com/search?q=' + q + '&tbm=nws&tbs=qdr:w',
+      news_pre: 'https://www.google.com/search?q=' + q + '&tbm=nws&tbs=' + pre,
+      paperspast:'https://paperspast.natlib.govt.nz/search/query?text=' + q,
+      nzherald: 'https://www.nzherald.co.nz/search/?query=' + q,
+      stuff_nz: 'https://www.stuff.co.nz/search?q=' + q,
+      rnz:      'https://www.rnz.co.nz/search?q=' + q,
+      trove:    'https://trove.nla.gov.au/search?keyword=' + q + '&category=newspaper',
+      nla_news: 'https://trove.nla.gov.au/search/category/newspapers?keyword=' + q,
+      gale_bbc: 'https://www.bbc.co.uk/archive/search?q=' + q,
+      bl_news:  'https://www.bl.uk/collection-guides/newspapers',
+      irishtimes:'https://www.irishtimes.com/archive/',
+      nlb_sg:   'https://eresources.nlb.gov.sg/newspapers/search?q=' + q,
+      ndl_jp:   'https://ndlonline.ndl.go.jp/search?word=' + q,
+      korea_news:'https://newslibrary.naver.com/search/searchByKeyword.do?keyword=' + qp,
+      papuaniugini:'https://www.nla.gov.au/pacific-and-queensland-newspapers',
+      europeana_news: 'https://www.europeana.eu/en/search?query=' + q + '&type=newspaper',
+      chronam:  'https://chroniclingamerica.loc.gov/search/pages/results/?andtext=' + qp,
+      bna:      'https://news.google.com/newspapers?hl=en',
+      reddit:   'https://www.google.com/search?q=' + q + ' site:reddit.com' + noai,
+      oped:     'https://www.google.com/search?q=' + q + ' (opinion OR op-ed OR editorial OR commentary)' + noai,
+      letters:  'https://www.google.com/search?q=' + q + ' "letters to the editor"' + noai,
+      substack: 'https://substack.com/search/' + q,
+      medium:   'https://medium.com/search?q=' + q,
+      tumblr:   'https://www.tumblr.com/search/' + q,
+      wordpress:'https://wordpress.com/read/search?q=' + q,
+      blogspot: 'https://www.google.com/search?q=' + q + ' site:blogspot.com' + noai,
+      refsearch:'https://www.google.com/search?q=' + q + refSites,
+      books:    'https://www.google.com/search?q=' + q + '&tbm=bks&tbs=' + pre,
+      archive:  'https://archive.org/search?query=' + q,
+      gutenberg:'https://www.gutenberg.org/ebooks/search/?query=' + q,
+      hathi:    'https://babel.hathitrust.org/cgi/ls?q1=' + q + ';a=srchls;anyall1=all;field1=ocr;lmt=ft',
+      wikisource:'https://en.wikisource.org/w/index.php?search=' + q,
+      wiki:     'https://en.wikipedia.org/w/index.php?search=' + q,
+      teara:    'https://teara.govt.nz/en/search?text=' + q,
+      dictionary_nz:'https://teara.govt.nz/en/biographies/search?text=' + q,
+      adb:      'https://adb.anu.edu.au/search?q=' + q,
+      odnb:     'https://www.oxforddnb.com/search?q=' + q,
+      stanford_plato:'https://plato.stanford.edu/search/searcher.py?query=' + q,
+      archiveweb:'https://web.archive.org/web/*/' + raw.replace(/^https?:\/\//,''),
+      archivenz:'https://archives.archives.govt.nz/search?q=' + q,
+      nla_au:   'https://www.nla.gov.au/search?query=' + q,
+      bl_uk:    'https://www.bl.uk/search?q=' + q,
+      nal_jp:   'https://ndlonline.ndl.go.jp/search?word=' + q,
+      nlb_sg_ref:'https://eresources.nlb.gov.sg/search?q=' + q,
+      dpla:     'https://dp.la/search?q=' + q,
+      europeana:'https://www.europeana.eu/en/search?query=' + q
+    };
+  }
+  window.open(urls[which] || urls.web_any, '_blank');
+}
+</script>
+
+</body>
+</html>
